@@ -77,13 +77,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - if: matrix.disk == 's3'
-        name: An S3-compatible store (MinIO), run from its binary so no image registry is needed
+        name: An S3-compatible store (S3Mock, on Docker Hub so no auth is needed)
         run: |
-          curl -fsSL https://dl.min.io/server/minio/release/linux-amd64/minio -o /usr/local/bin/minio
-          chmod +x /usr/local/bin/minio
-          MINIO_ROOT_USER=minioadmin MINIO_ROOT_PASSWORD=minioadmin minio server /tmp/minio-data --address 127.0.0.1:9000 &
-          for i in $(seq 30); do curl -fs localhost:9000/minio/health/live && break || sleep 1; done
-          aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://almirah
+          docker run -d -p 9000:9090 -e initialBuckets=almirah adobe/s3mock
+          for i in $(seq 30); do curl -fs localhost:9000/almirah > /dev/null && break || sleep 1; done
       - run: |
           cp .env.example .env && touch database/database.sqlite
           php artisan key:generate && php artisan migrate --force --seed
