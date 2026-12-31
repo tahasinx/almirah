@@ -63,6 +63,9 @@ jobs:
       AWS_BUCKET: almirah
       AWS_ENDPOINT: http://127.0.0.1:9000
       AWS_USE_PATH_STYLE_ENDPOINT: "true"
+      # The SDK's default CRC32 request checksum (added in aws-sdk-php 3.337) isn't understood by S3-compatible stores.
+      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
