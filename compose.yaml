@@ -1,0 +1,56 @@
+# The demo: docker compose up --build
+# For real use, see "Run it for real" in the README.
+x-app: &app
+  build: .
+  image: almirah
+  restart: unless-stopped
+  environment: &env
+    APP_URL: ${APP_URL:-http://localhost:8000}
+    APP_KEY: ${APP_KEY:-}
+    ALMIRAH_DEMO: ${ALMIRAH_DEMO:-true}
+    ALMIRAH_DEFAULT_QUOTA_GB: ${ALMIRAH_DEFAULT_QUOTA_GB:-15}
+    DB_CONNECTION: mysql
+    DB_HOST: db
+    DB_DATABASE: almirah
+    DB_USERNAME: almirah
+    DB_PASSWORD: ${DB_PASSWORD:-almirah}
+    TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+    MAIL_MAILER: ${MAIL_MAILER:-log}
+    MAIL_HOST: ${MAIL_HOST:-}
+    MAIL_PORT: ${MAIL_PORT:-587}
+    MAIL_USERNAME: ${MAIL_USERNAME:-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-almirah@localhost}
+    MAIL_FROM_NAME: Almirah
+  volumes: [files:/app/storage/app]
+
+services:
+  web:
+    <<: *app
+    ports: ["${PORT:-8000}:8000"]
+    depends_on: { db: { condition: service_healthy } }
+  worker:
+    <<: *app
+    command: [worker]
+    healthcheck: { disable: true }
+    depends_on: { web: { condition: service_healthy } }
+  clock:
+    <<: *app
+    command: [clock]
+    healthcheck: { disable: true }
+    depends_on: { web: { condition: service_healthy } }
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: almirah
+      MYSQL_USER: almirah
+      MYSQL_PASSWORD: ${DB_PASSWORD:-almirah}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes: [db:/var/lib/mysql]
+    healthcheck: { test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u almirah -p$$MYSQL_PASSWORD"], interval: 5s, timeout: 5s, retries: 40 }
+
+volumes:
+  files:
+  db:

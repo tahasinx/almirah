@@ -1,0 +1,125 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { php: "8.3", db: sqlite }
+          - { php: "8.4", db: mysql }
+          - { php: "8.4", db: pgsql }
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_DATABASE: almirah_test, MYSQL_ROOT_PASSWORD: root }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -proot" --health-interval 5s --health-retries 30
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: root, POSTGRES_USER: root, POSTGRES_DB: almirah_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U root" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "${{ matrix.php }}", extensions: "gd, zip, intl, pdo_mysql, pdo_pgsql, pdo_sqlite", coverage: none }
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils ffmpeg
+      - run: composer install --prefer-dist --no-interaction
+      - run: composer audit
+      - run: vendor/bin/pint --test
+      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+      - run: vendor/bin/phpunit
+        env:
+          DB_CONNECTION: ${{ matrix.db }}
+          DB_DATABASE: ${{ matrix.db == 'sqlite' && ':memory:' || 'almirah_test' }}
+          DB_HOST: 127.0.0.1
+          DB_USERNAME: root
+          DB_PASSWORD: root
+
+  browser:
+    name: browser and Google clients, ${{ matrix.disk }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { disk: [local, s3] }
+    env:
+      ALMIRAH_DISK: ${{ matrix.disk }}
+      ALMIRAH_DEMO: "true"
+      ALMIRAH_URL: http://127.0.0.1:8000
+      APP_URL: http://127.0.0.1:8000
+      QUEUE_CONNECTION: sync
+      PHP_CLI_SERVER_WORKERS: "6"
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_BUCKET: almirah
+      AWS_ENDPOINT: http://127.0.0.1:9000
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.4", extensions: "gd, zip, intl, pdo_sqlite", coverage: none }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils ffmpeg
+      - run: composer install --prefer-dist --no-interaction
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - if: matrix.disk == 's3'
+        run: |
+          docker run -d -p 9000:9000 --name minio minio/minio server /data
+          for i in $(seq 30); do curl -fs localhost:9000/minio/health/live && break || sleep 1; done
+          docker exec minio sh -c 'mc alias set here http://127.0.0.1:9000 minioadmin minioadmin && mc mb here/almirah'
+      - run: |
+          cp .env.example .env && touch database/database.sqlite
+          php artisan key:generate && php artisan migrate --force --seed
+          (cd public && nohup php -d memory_limit=512M -S 127.0.0.1:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php > /tmp/server.log 2>&1 &)
+          for i in $(seq 30); do curl -fs localhost:8000/up > /dev/null && break || sleep 1; done
+      - name: The libraries of Google
+        run: |
+          export ALMIRAH_KEY=$(php artisan almirah:key tanvir@almirah.test --no-ansi)
+          pip install --quiet google-api-python-client google-auth
+          node tests/clients/node.mjs
+          python tests/clients/python.py
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - if: failure()
+        run: grep -h "local.ERROR" storage/logs/laravel.log | cut -c1-400 | tail -20
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait --wait-timeout 300
+      - name: The demo answers, and the worker makes pictures
+        run: |
+          curl -fs localhost:8000/ | grep -o "<title[^>]*>"
+          for i in $(seq 60); do
+            n=$(docker compose exec -T db mysql -N -ualmirah -palmirah almirah -e "select count(*) from blobs where has_thumbnail = 1" 2>/dev/null)
+            [ "$n" -ge 18 ] && break || sleep 2
+          done
+          test "$n" -ge 18
+          docker compose exec -T web php artisan almirah:sweep
+      - name: A program can upload through the container
+        run: |
+          pip install --quiet google-api-python-client google-auth
+          ALMIRAH_URL=http://127.0.0.1:8000 ALMIRAH_KEY=$(docker compose exec -T web php artisan almirah:key tanvir@almirah.test --no-ansi | tr -d '\r') python tests/clients/python.py
+      - name: Without the demo it asks for the first account
+        run: |
+          docker compose down --volumes
+          ALMIRAH_DEMO=false docker compose up --detach --wait --wait-timeout 200
+          curl -s -o /dev/null -w "%{redirect_url}" localhost:8000/ | grep register
+      - if: failure()
+        run: docker compose logs --tail 60
