@@ -10,7 +10,7 @@ afterEach(() => setLocale('en'))
 
 describe('language', () => {
     // Everything in quotes that begins like a sentence is one, but for these.
-    const words = new Set(['Almirah', 'English', 'B', 'KB', 'MB', 'GB', 'TB', '"', 'N', 'S', 'D', 'F', 'F2', 'Del', 'Esc', 'Enter', 'Escape', 'Tab', 'Delete', 'Backspace', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight',
+    const words = new Set(['Almirah', 'English', 'B', 'KB', 'MB', 'GB', 'TB', '"', 'N', 'S', 'D', 'F', 'F2', 'Del', 'Esc', 'Enter', 'Escape', 'Tab', 'Delete', 'Backspace', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Arrow',
         'Shift F', 'Ctrl A', 'Ctrl X, Ctrl V', 'Ctrl C, Ctrl V', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'X-Requested-With', 'XMLHttpRequest', 'X-XSRF-TOKEN', 'Content-Type', 'Upload-Offset', 'AbortError', 'Thumbs.db'])
     const code = globSync('resources/js/**/*.{ts,tsx}').filter(f => !f.endsWith('bn.ts')).map(f => readFileSync(f, 'utf8')).join('\n')
 

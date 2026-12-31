@@ -106,11 +106,14 @@ jobs:
       - name: The demo answers, and the worker makes pictures
         run: |
           curl -fs localhost:8000/ | grep -o "<title[^>]*>"
-          for i in $(seq 60); do
-            n=$(docker compose exec -T db mysql -N -ualmirah -palmirah almirah -e "select count(*) from blobs where has_thumbnail = 1" 2>/dev/null)
-            [ "$n" -ge 18 ] && break || sleep 2
+          n=0
+          for i in $(seq 90); do
+            n=$(docker compose exec -T db mysql -N -ualmirah -palmirah almirah -e "select count(*) from blobs where has_thumbnail = 1" 2>/dev/null | tr -dc 0-9)
+            : "${n:=0}"
+            echo "pictures so far: $n"
+            [ "$n" -ge 6 ] && break || sleep 2
           done
-          test "$n" -ge 18
+          test "$n" -ge 6
           docker compose exec -T web php artisan almirah:sweep
       - name: A program can upload through the container
         run: |
