@@ -1,4 +1,4 @@
-import { Check, ChevronDown, CircleAlert, RotateCw, X } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert, Loader2, RotateCw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { count, n, t } from '@/lib/i18n'
 import { answer, cancel, clear, onUploaded, retry, useUploads } from '@/lib/uploads'
@@ -9,7 +9,8 @@ export function UploadTray() {
     const jobs = useUploads()
     const [small, setSmall] = useState(false)
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-    // The list is loaded again when things calm down, not for each of a hundred files.
+    // The list is loaded again when things calm down, not for each of a hundred files. The same event
+    // fires once more when a background job hands back a file's preview, so that lands too.
     useEffect(() => onUploaded(() => { clearTimeout(timer.current); timer.current = setTimeout(refresh, 400) }), [])
     const busy = jobs.some(j => j.state === 'sending' || j.state === 'waiting' || j.state === 'asking')
     useEffect(() => {
@@ -39,8 +40,8 @@ export function UploadTray() {
                         {jobs.map(j => (
                             <li key={j.key} data-state={j.state}>
                                 <KindIcon item={{ folder: false, mime: j.item?.mime ?? j.file.type, name: j.name, color: null }} />
-                                <span className="name">{j.name}{j.error && <small>{j.error}</small>}</span>
-                                {j.state === 'done' ? <Check className="ok" aria-label={t('Done')} />
+                                <span className="name">{j.name}{j.error && <small>{j.error}</small>}{j.state === 'done' && j.processing && <small className="muted">{t('Making a preview\u2026')}</small>}</span>
+                                {j.state === 'done' ? (j.processing ? <Loader2 className="spin" aria-label={t('Making a preview')} /> : <Check className="ok" aria-label={t('Done')} />)
                                     : j.state === 'failed' ? <><CircleAlert className="bad" /><button className="icon-button" onClick={() => retry(j.key)} aria-label={t('Try again')}><RotateCw /></button></>
                                     : <><span className="share">{j.size ? n(Math.floor(j.sent / j.size * 100)) : 0}%</span><button className="icon-button" onClick={() => cancel(j.key)} aria-label={t('Cancel {name}', { name: j.name })}><X /></button></>}
                                 {j.state === 'sending' && <i className="bar" style={{ width: `${j.size ? j.sent / j.size * 100 : 0}%` }} />}

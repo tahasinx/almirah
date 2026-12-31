@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from 'react'
 import { api, ApiError } from './api'
 import { t } from './i18n'
-import type { Item } from './types'
+import { kindOf } from './kinds'
+import type { Details, Item } from './types'
 
 /** Sends files in pieces, three at a time, and goes on where it stopped after a broken connection. */
 const PIECE = 4 * 1024 * 1024
 const AT_ONCE = 3
+/** Kinds whose preview picture is made by a background job after the bytes are in. */
+const GETS_THUMBNAIL = new Set(['image', 'video', 'pdf'])
 
 export interface Job {
     key: number
@@ -21,6 +24,8 @@ export interface Job {
     same: 'ask' | 'version' | 'both'
     id?: string
     item?: Item
+    /** The file is in, but a queued job is still making its preview. */
+    processing?: boolean
     abort?: AbortController
 }
 
@@ -74,6 +79,23 @@ function go() {
     }
 }
 
+/** Polls a finished upload until its background job has made a preview, or gives up. */
+async function watchProcessing(key: number, id: string) {
+    for (let tries = 0; tries < 15; tries++) {
+        await new Promise(r => setTimeout(r, 1500))
+        const job = get(key)
+        if (!job || !job.processing) return
+        try {
+            const { item } = await api<Details>('GET', `/items/${id}`)
+            if (item.thumbnail) {
+                change(key, { item, processing: false })
+                return finished.forEach(l => l(get(key)!))
+            }
+        } catch { /* it will show as done either way */ }
+    }
+    change(key, { processing: false })
+}
+
 async function send(key: number) {
     const abort = new AbortController()
     change(key, { state: 'sending', abort })
@@ -104,8 +126,10 @@ async function send(key: number) {
                 await new Promise(r => setTimeout(r, 500 * 2 ** failures))
             }
         }
-        change(key, { state: 'done', sent: job.size, item })
+        const waitsOnJob = item !== null && GETS_THUMBNAIL.has(kindOf(item)) && !item.thumbnail
+        change(key, { state: 'done', sent: job.size, item, processing: waitsOnJob })
         finished.forEach(l => l(get(key)!))
+        if (waitsOnJob) void watchProcessing(key, item!.id)
     } catch (error) {
         if ((error as Error).name === 'AbortError' || !get(key)) return
         if (error instanceof ApiError && error.status === 409 && error.data.taken) change(key, { state: 'asking' })
