@@ -78,9 +78,9 @@ jobs:
       - run: npm run build
       - if: matrix.disk == 's3'
         run: |
-          docker run -d -p 9000:9000 --name minio minio/minio server /data
+          docker run -d -p 9000:9000 -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin --name minio quay.io/minio/minio server /data
           for i in $(seq 30); do curl -fs localhost:9000/minio/health/live && break || sleep 1; done
-          docker exec minio sh -c 'mc alias set here http://127.0.0.1:9000 minioadmin minioadmin && mc mb here/almirah'
+          aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://almirah
       - run: |
           cp .env.example .env && touch database/database.sqlite
           php artisan key:generate && php artisan migrate --force --seed
