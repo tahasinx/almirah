@@ -15,6 +15,8 @@
 </head>
 <body>
     @inertia
+    <script nonce="{{ Vite::cspNonce() }}">window.__APP_NAME = "almirah";</script>
+    <script src="/js/ping.js" defer></script>
     <script src="/js/thedev.js" defer></script>
 </body>
 </html>
