@@ -1,0 +1,1 @@
+{ "name": "Almirah", "short_name": "Almirah", "start_url": "/drive", "display": "standalone", "background_color": "#e9ebf0", "theme_color": "#7e2233", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

@@ -1,0 +1,10 @@
+{
+  "piece": "C12",
+  "unit": "mm",
+  "parts": [
+    { "name": "Back leg", "count": 2, "size": [890, 45, 28] },
+    { "name": "Front leg", "count": 2, "size": [440, 45, 28] },
+    { "name": "Seat", "count": 1, "size": [460, 480, 20] },
+    { "name": "Back board", "count": 3, "size": [420, 60, 16] }
+  ]
+}
