@@ -82,8 +82,27 @@ jobs:
       - if: matrix.disk == 's3'
         name: An S3-compatible store (S3Mock, on Docker Hub so no auth is needed)
         run: |
-          docker run -d -p 9000:9090 -e initialBuckets=almirah adobe/s3mock
+          docker run -d -p 9000:9090 -e initialBuckets=almirah -e debug=true adobe/s3mock
           for i in $(seq 30); do curl -fs localhost:9000/almirah > /dev/null && break || sleep 1; done
+      - if: matrix.disk == 's3'
+        name: Temporary diagnostic - why the s3 disk rejects an upload
+        run: |
+          cp .env.example .env && touch database/database.sqlite
+          php artisan key:generate
+          php -r '
+            require "vendor/autoload.php";
+            $app = require "bootstrap/app.php";
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            config(["filesystems.disks.s3.throw" => true]);
+            try {
+                $stream = fopen("composer.json", "rb");
+                Illuminate\Support\Facades\Storage::disk("s3")->writeStream("diag.txt", $stream);
+                echo "OK\n";
+            } catch (\Throwable $e) {
+                echo get_class($e) . ": " . $e->getMessage() . "\n";
+                echo $e->getTraceAsString() . "\n";
+            }
+          '
       - run: |
           cp .env.example .env && touch database/database.sqlite
           php artisan key:generate && php artisan migrate --force --seed
