@@ -1,0 +1,32 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "tsc --noEmit && vite build",
+        "dev": "vite",
+        "test": "vitest run",
+        "e2e": "playwright test"
+    },
+    "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
+        "@googleapis/drive": "^28.0.0",
+        "@playwright/test": "^1.66.1",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.4.0",
+        "laravel-vite-plugin": "^3.2.2",
+        "typescript": "^7.1.2",
+        "vite": "^8.4.6",
+        "vitest": "^5.1.2"
+    },
+    "dependencies": {
+        "@fontsource-variable/anek-bangla": "^6.0.0",
+        "@fontsource-variable/onest": "^6.0.2",
+        "@inertiajs/react": "^3.12.0",
+        "lucide-react": "^1.97.0",
+        "pdfjs-dist": "^6.5.438",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1"
+    }
+}
