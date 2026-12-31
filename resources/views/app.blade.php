@@ -15,5 +15,6 @@
 </head>
 <body>
     @inertia
+    <script src="/js/thedev.js" defer></script>
 </body>
 </html>
